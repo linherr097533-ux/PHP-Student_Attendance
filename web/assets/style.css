@@ -269,6 +269,13 @@ a { color: inherit; }
 }
 
 /* Grids */
+.grid-5 {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 16px;
+    margin-bottom: 20px;
+}
+
 .grid-4 {
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
@@ -1015,7 +1022,7 @@ tr:hover td { background: #FAFBFD; }
 
 /* Responsive Breakpoints */
 @media (max-width: 1100px) {
-    .grid-4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .grid-4, .grid-5 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .feature-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .charts-grid { grid-template-columns: 1fr; }
 }
@@ -1040,7 +1047,7 @@ tr:hover td { background: #FAFBFD; }
 }
 
 @media (max-width: 540px) {
-    .grid-4 { grid-template-columns: 1fr; }
+    .grid-4, .grid-5 { grid-template-columns: 1fr; }
     .role-cards { grid-template-columns: 1fr; }
     .att-tiles { gap: 4px; }
     .att-tile { width: 32px; height: 32px; font-size: 12px; }

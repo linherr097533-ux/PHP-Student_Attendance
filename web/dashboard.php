@@ -16,6 +16,7 @@ if ($role === 'admin') {
     $kpis['students'] = (int)$pdo->query('SELECT COUNT(*) FROM students')->fetchColumn();
     $kpis['teachers'] = (int)$pdo->query('SELECT COUNT(*) FROM teachers')->fetchColumn();
     $kpis['classes'] = (int)$pdo->query('SELECT COUNT(*) FROM classes')->fetchColumn();
+    $kpis['subjects'] = (int)$pdo->query("SELECT COUNT(DISTINCT NULLIF(TRIM(subject_name), '')) FROM classes")->fetchColumn();
 
     $sumRow = $pdo->query("
         SELECT
@@ -50,10 +51,25 @@ if ($role === 'admin') {
     ")->fetchAll(PDO::FETCH_ASSOC);
 } elseif ($role === 'teacher') {
     $tid = (int)$user['id'];
-    $cStmt = $pdo->prepare('SELECT id, class_name FROM classes WHERE teacher_id = ? ORDER BY class_name ASC');
+    $cStmt = $pdo->prepare('
+        SELECT c.id, c.class_name, c.subject_name, COUNT(cs.student_id) AS student_count
+        FROM classes c
+        LEFT JOIN class_students cs ON cs.class_id = c.id
+        WHERE c.teacher_id = ?
+        GROUP BY c.id, c.class_name, c.subject_name
+        ORDER BY c.class_name ASC
+    ');
     $cStmt->execute([$tid]);
     $classesForFilter = $cStmt->fetchAll(PDO::FETCH_ASSOC);
     $kpis['classes'] = count($classesForFilter);
+    $subjectSet = [];
+    foreach ($classesForFilter as $cfRow) {
+        $sub = trim((string)($cfRow['subject_name'] ?? ''));
+        if ($sub !== '') {
+            $subjectSet[$sub] = true;
+        }
+    }
+    $kpis['subjects'] = count($subjectSet);
 
     $sStmt = $pdo->prepare('SELECT COUNT(DISTINCT cs.student_id) FROM class_students cs INNER JOIN classes c ON c.id = cs.class_id WHERE c.teacher_id = ?');
     $sStmt->execute([$tid]);
@@ -94,7 +110,18 @@ if ($role === 'admin') {
     $recentRecords = $recStmt->fetchAll(PDO::FETCH_ASSOC);
 } else {
     $sid = (int)$user['id'];
-    $cStmt = $pdo->prepare('SELECT c.id, c.class_name FROM class_students cs INNER JOIN classes c ON c.id = cs.class_id WHERE cs.student_id = ? ORDER BY c.class_name ASC');
+    $profStmt = $pdo->prepare('SELECT student_id, full_name, email, phone, gender, date_of_birth, address FROM students WHERE id = ? LIMIT 1');
+    $profStmt->execute([$sid]);
+    $studentProfile = $profStmt->fetch(PDO::FETCH_ASSOC) ?: [];
+
+    $cStmt = $pdo->prepare("
+        SELECT c.id, c.class_name, c.subject_name, t.full_name AS teacher_name
+        FROM class_students cs
+        INNER JOIN classes c ON c.id = cs.class_id
+        LEFT JOIN teachers t ON t.id = c.teacher_id
+        WHERE cs.student_id = ?
+        ORDER BY c.class_name ASC
+    ");
     $cStmt->execute([$sid]);
     $classesForFilter = $cStmt->fetchAll(PDO::FETCH_ASSOC);
     $kpis['classes'] = count($classesForFilter);
@@ -143,7 +170,11 @@ render_header('សូមស្វាគមន៍ ' . $user['full_name'], $user, 
                 <?= $role === 'student' ? 'ដំណើរការវត្តមានរបស់ខ្ញុំ (My Attendance Overview)' : 'ស្ថិតិវត្តមានសរុប (Attendance Overview)' ?>
             </h2>
             <p class="muted" style="margin:0 0 12px;">
-                Calculated directly from <?= (int)$summary['total'] ?> verified attendance record(s) in MySQL.
+                <?php if ((int)$summary['total'] === 0): ?>
+                    No attendance records recorded yet in MySQL (0 sessions).
+                <?php else: ?>
+                    Calculated directly from <?= (int)$summary['total'] ?> verified attendance record(s) in MySQL.
+                <?php endif; ?>
             </p>
             <div class="legend-row">
                 <span class="legend-item"><span class="legend-dot" style="background:var(--color-present);"></span>Present: <?= (int)$summary['present'] ?></span>
@@ -162,7 +193,7 @@ render_header('សូមស្វាគមន៍ ' . $user['full_name'], $user, 
 </section>
 
 <!-- Role KPIs -->
-<section class="grid-4">
+<section class="<?= ($role === 'admin' || $role === 'teacher') ? 'grid-5' : 'grid-4' ?>">
     <?php if ($role === 'admin'): ?>
         <div class="stat-card">
             <div class="stat-label">Total Students</div>
@@ -177,13 +208,23 @@ render_header('សូមស្វាគមន៍ ' . $user['full_name'], $user, 
         <div class="stat-card">
             <div class="stat-label">Total Classes</div>
             <div class="stat-value"><?= $kpis['classes'] ?></div>
-            <div class="stat-sub">Active classes & subjects</div>
+            <div class="stat-sub">Active course sections</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Total Subjects</div>
+            <div class="stat-value"><?= $kpis['subjects'] ?></div>
+            <div class="stat-sub">Distinct subjects taught</div>
         </div>
     <?php elseif ($role === 'teacher'): ?>
         <div class="stat-card">
             <div class="stat-label">Assigned Classes</div>
             <div class="stat-value"><?= $kpis['classes'] ?></div>
             <div class="stat-sub">Classes you teach</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-label">Assigned Subjects</div>
+            <div class="stat-value"><?= $kpis['subjects'] ?></div>
+            <div class="stat-sub">Distinct assigned subjects</div>
         </div>
         <div class="stat-card">
             <div class="stat-label">Enrolled Students</div>
@@ -313,6 +354,95 @@ render_header('សូមស្វាគមន៍ ' . $user['full_name'], $user, 
         </div>
     </div>
 </section>
+
+<?php if ($role === 'teacher'): ?>
+<section class="card">
+    <div class="toolbar-between">
+        <h2 class="card-title" style="margin:0;">My Assigned Classes &amp; Subjects</h2>
+        <a class="btn btn-sm btn-secondary" href="classes.php">Open Classes</a>
+    </div>
+    <?php if (empty($classesForFilter)): ?>
+        <div class="empty-state">No classes assigned to your account yet.</div>
+    <?php else: ?>
+        <div class="table-wrap">
+            <table>
+                <thead>
+                <tr>
+                    <th>Class</th>
+                    <th>Subject</th>
+                    <th>Enrolled Students</th>
+                    <th>Action</th>
+                </tr>
+                </thead>
+                <tbody>
+                <?php foreach ($classesForFilter as $tc): ?>
+                    <tr>
+                        <td><strong><?= e($tc['class_name']) ?></strong></td>
+                        <td><?= e($tc['subject_name'] ?: '-') ?></td>
+                        <td><?= (int)$tc['student_count'] ?></td>
+                        <td>
+                            <a class="btn btn-sm btn-primary" href="attendance.php?class_id=<?= (int)$tc['id'] ?>">Take Attendance</a>
+                        </td>
+                    </tr>
+                <?php endforeach; ?>
+                </tbody>
+            </table>
+        </div>
+    <?php endif; ?>
+</section>
+<?php elseif ($role === 'student'): ?>
+<section class="grid-2">
+    <div class="card" style="margin-bottom:0;">
+        <div class="toolbar-between">
+            <h2 class="card-title" style="margin:0;">My Student Profile</h2>
+            <a class="btn btn-sm btn-secondary" href="profile.php">Edit Profile</a>
+        </div>
+        <?php if (empty($studentProfile)): ?>
+            <div class="empty-state">Student profile record unavailable.</div>
+        <?php else: ?>
+            <div class="grid-2" style="gap:12px; margin-bottom:0;">
+                <div><span class="muted">Student ID</span><div><strong><?= e($studentProfile['student_id'] ?? '-') ?></strong></div></div>
+                <div><span class="muted">Full Name</span><div><strong><?= e($studentProfile['full_name'] ?? '-') ?></strong></div></div>
+                <div><span class="muted">Gender</span><div><?= e($studentProfile['gender'] ?: '-') ?></div></div>
+                <div><span class="muted">Date of Birth</span><div><?= e($studentProfile['date_of_birth'] ?: '-') ?></div></div>
+                <div><span class="muted">Email</span><div><?= e($studentProfile['email'] ?: '-') ?></div></div>
+                <div><span class="muted">Phone</span><div><?= e($studentProfile['phone'] ?: '-') ?></div></div>
+                <div style="grid-column: 1 / -1;"><span class="muted">Address</span><div><?= e($studentProfile['address'] ?: '-') ?></div></div>
+            </div>
+        <?php endif; ?>
+    </div>
+    <div class="card" style="margin-bottom:0;">
+        <div class="toolbar-between">
+            <h2 class="card-title" style="margin:0;">My Enrolled Classes</h2>
+            <a class="btn btn-sm btn-secondary" href="classes.php">View All</a>
+        </div>
+        <?php if (empty($classesForFilter)): ?>
+            <div class="empty-state">You are not enrolled in any classes yet.</div>
+        <?php else: ?>
+            <div class="table-wrap">
+                <table>
+                    <thead>
+                    <tr>
+                        <th>Class</th>
+                        <th>Subject</th>
+                        <th>Teacher</th>
+                    </tr>
+                    </thead>
+                    <tbody>
+                    <?php foreach ($classesForFilter as $sc): ?>
+                        <tr>
+                            <td><strong><?= e($sc['class_name']) ?></strong></td>
+                            <td><?= e($sc['subject_name'] ?: '-') ?></td>
+                            <td><?= e($sc['teacher_name'] ?: '-') ?></td>
+                        </tr>
+                    <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+    </div>
+</section>
+<?php endif; ?>
 
 <!-- Recent Attendance Records with Android Initials & P/L/A/E Tiles -->
 <section class="card">

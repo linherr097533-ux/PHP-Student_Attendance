@@ -194,6 +194,26 @@ document.addEventListener('DOMContentLoaded', () => {
 
     // 6. Live Dashboard / Reports Chart Loader (connected to ../myapi/reports.php)
     const dashboardChartFilter = document.getElementById('dashboardClassFilter');
+    const reportPeriodSelect = document.getElementById('reportPeriodGranularity');
+    let latestReportData = null;
+
+    const renderTrendChart = () => {
+        const monthlyBarsEl = document.getElementById('chartMonthlyBars');
+        if (!monthlyBarsEl || !latestReportData || !window.AttendanceCharts) return;
+        const granularity = reportPeriodSelect ? reportPeriodSelect.value : 'monthly';
+        const periodMap = {
+            daily: { rows: latestReportData.daily || [], key: 'day', empty: 'No daily attendance data yet.' },
+            weekly: { rows: latestReportData.weekly || [], key: 'week', empty: 'No weekly attendance data yet.' },
+            monthly: { rows: latestReportData.monthly || [], key: 'month', empty: 'No monthly attendance data yet.' },
+        };
+        const cfg = periodMap[granularity] || periodMap.monthly;
+        window.AttendanceCharts.renderStackedBars(monthlyBarsEl, cfg.rows, cfg.key, cfg.empty);
+    };
+
+    if (reportPeriodSelect) {
+        reportPeriodSelect.addEventListener('change', renderTrendChart);
+    }
+
     const loadChartsFromApi = async (params) => {
         const donutEl = document.getElementById('chartDonut');
         const classBarsEl = document.getElementById('chartClassBars');
@@ -210,11 +230,11 @@ document.addEventListener('DOMContentLoaded', () => {
             const json = await res.json();
             if (!res.ok || !json.success) throw new Error(json.message || 'Unable to load chart data');
 
-            const d = json.data || {};
+            latestReportData = json.data || {};
             if (window.AttendanceCharts) {
-                if (donutEl) window.AttendanceCharts.renderDonut(donutEl, d.overview || {});
-                if (monthlyBarsEl) window.AttendanceCharts.renderStackedBars(monthlyBarsEl, d.monthly || [], 'month', 'No monthly attendance data yet.');
-                if (classBarsEl) window.AttendanceCharts.renderStackedBars(classBarsEl, d.classes || [], 'class_name', 'No class attendance data yet.');
+                if (donutEl) window.AttendanceCharts.renderDonut(donutEl, latestReportData.overview || {});
+                renderTrendChart();
+                if (classBarsEl) window.AttendanceCharts.renderStackedBars(classBarsEl, latestReportData.classes || [], 'class_name', 'No class attendance data yet.');
             }
         } catch (err) {
             const msg = `<div class="alert alert-error">${esc(err.message)}</div>`;

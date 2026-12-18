@@ -11,6 +11,11 @@ if (!function_exists('get_db_connection')) {
             return $pdo;
         }
 
+        $timezone = getenv('APP_TIMEZONE') ?: 'Asia/Phnom_Penh';
+        if (date_default_timezone_get() !== $timezone) {
+            date_default_timezone_set($timezone);
+        }
+
         $host = getenv('DB_HOST') ?: '127.0.0.1';
         $port = getenv('DB_PORT') ?: '3306';
         $dbname = getenv('DB_NAME') ?: 'student_project';
@@ -26,6 +31,9 @@ if (!function_exists('get_db_connection')) {
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
             PDO::ATTR_EMULATE_PREPARES => false,
         ]);
+
+        // Align MySQL session time_zone with PHP's offset so CURDATE() matches date('Y-m-d').
+        $pdo->exec('SET time_zone = ' . $pdo->quote(date('P')));
 
         return $pdo;
     }

@@ -98,6 +98,9 @@ if ($method === 'GET') {
         'full_name' => $actor['full_name'],
         'email' => $actor['email'] ?? null,
         'phone' => $actor['phone'] ?? null,
+        'gender' => $actor['gender'] ?? null,
+        'date_of_birth' => $actor['date_of_birth'] ?? null,
+        'address' => $actor['address'] ?? null,
         'classes' => $classes,
         'summary' => $summary,
     ]);

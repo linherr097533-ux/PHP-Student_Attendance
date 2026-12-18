@@ -174,7 +174,14 @@ render_header('Attendance Reports & Charts', $user, 'reports', 'teal', 'Interact
                 <div id="chartClassBars"></div>
             </div>
             <div>
-                <h3 style="margin:0 0 10px; font-size:15px;">By Month</h3>
+                <div class="toolbar-between" style="margin-bottom:10px;">
+                    <h3 style="margin:0; font-size:15px;" id="reportTrendHeading">Attendance Trend</h3>
+                    <select id="reportPeriodGranularity" aria-label="Attendance trend granularity" style="width:auto; min-width:130px; padding:6px 10px;">
+                        <option value="monthly" selected>Monthly</option>
+                        <option value="weekly">Weekly</option>
+                        <option value="daily">Daily</option>
+                    </select>
+                </div>
                 <div id="chartMonthlyBars"></div>
             </div>
         </div>

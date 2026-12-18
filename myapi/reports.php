@@ -132,26 +132,37 @@ foreach ($clsStmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
     ], calculate_attendance_summary($row));
 }
 
-// Monthly summary
-$monStmt = $pdo->prepare("
-    SELECT
-        DATE_FORMAT(a.att_date, '%Y-%m') AS month,
-        SUM(CASE WHEN a.status = 'present' THEN 1 ELSE 0 END) AS present,
-        SUM(CASE WHEN a.status = 'late' THEN 1 ELSE 0 END) AS late,
-        SUM(CASE WHEN a.status = 'absent' THEN 1 ELSE 0 END) AS absent,
-        SUM(CASE WHEN a.status = 'permission' THEN 1 ELSE 0 END) AS permission
-    {$baseJoin}
-    WHERE {$whereSql}
-    GROUP BY DATE_FORMAT(a.att_date, '%Y-%m')
-    ORDER BY month DESC
-");
-$monStmt->execute($params);
-$monthlyRows = [];
-foreach ($monStmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
-    $monthlyRows[] = array_merge([
-        'month' => $row['month'],
-    ], calculate_attendance_summary($row));
+// Daily, weekly, and monthly period summaries using a single parameterized template
+$periodSpecs = [
+    'daily' => ['key' => 'day', 'expr' => "DATE_FORMAT(a.att_date, '%Y-%m-%d')"],
+    'weekly' => ['key' => 'week', 'expr' => "CONCAT(YEAR(a.att_date), '-W', LPAD(WEEK(a.att_date, 1), 2, '0'))"],
+    'monthly' => ['key' => 'month', 'expr' => "DATE_FORMAT(a.att_date, '%Y-%m')"],
+];
+$periodData = [];
+foreach ($periodSpecs as $bucket => $spec) {
+    $pStmt = $pdo->prepare("
+        SELECT
+            {$spec['expr']} AS period_label,
+            SUM(CASE WHEN a.status = 'present' THEN 1 ELSE 0 END) AS present,
+            SUM(CASE WHEN a.status = 'late' THEN 1 ELSE 0 END) AS late,
+            SUM(CASE WHEN a.status = 'absent' THEN 1 ELSE 0 END) AS absent,
+            SUM(CASE WHEN a.status = 'permission' THEN 1 ELSE 0 END) AS permission
+        {$baseJoin}
+        WHERE {$whereSql}
+        GROUP BY {$spec['expr']}
+        ORDER BY period_label DESC
+    ");
+    $pStmt->execute($params);
+    $periodData[$bucket] = [];
+    foreach ($pStmt->fetchAll(PDO::FETCH_ASSOC) as $row) {
+        $periodData[$bucket][] = array_merge([
+            $spec['key'] => $row['period_label'],
+        ], calculate_attendance_summary($row));
+    }
 }
+$dailyRows = $periodData['daily'];
+$weeklyRows = $periodData['weekly'];
+$monthlyRows = $periodData['monthly'];
 
 if ($export === 'csv') {
     header('Content-Type: text/csv; charset=UTF-8');
@@ -211,6 +222,8 @@ $dataPayload = [
     'overview' => $overview,
     'students' => $studentRows,
     'classes' => $classRows,
+    'daily' => $dailyRows,
+    'weekly' => $weeklyRows,
     'monthly' => $monthlyRows,
 ];
 
