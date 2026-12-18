@@ -1,34 +1,45 @@
 <?php
-require 'db.php';
+require_once __DIR__ . '/db.php';
+require_once __DIR__ . '/auth.php';
 
-// ត្រូវដូចក្នុង add_student.php (ឬប្តូរថ្មីក៏បាន)
-$ADMIN_KEY = 'my-secret-key-123';
-
-if (($_SERVER['HTTP_X_API_KEY'] ?? '') !== $ADMIN_KEY) {
-    http_response_code(401);
-    echo json_encode(['success' => false, 'message' => 'Unauthorized']);
-    exit;
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    json_response(false, 'Only POST method is allowed', null, 405);
 }
 
-// អានបានទាំង JSON និង form
-$data = json_decode(file_get_contents('php://input'), true) ?? $_POST;
+require_auth($pdo, ['admin'], true);
 
-$teacherId = trim($data['teacher_id'] ?? '');
-$fullName  = trim($data['full_name'] ?? '');
-$password  = $data['password'] ?? '';
+$data = get_input_data();
+$teacherId = trim((string)($data['teacher_id'] ?? ''));
+$fullName = trim((string)($data['full_name'] ?? ''));
+$password = (string)($data['password'] ?? '');
+$email = nullable_trimmed($data['email'] ?? null);
+$phone = nullable_trimmed($data['phone'] ?? null);
+$department = nullable_trimmed($data['department'] ?? null);
 
 if ($teacherId === '' || $fullName === '' || strlen($password) < 6) {
-    http_response_code(400);
-    echo json_encode(['success' => false, 'message' => 'សូមបំពេញឲ្យគ្រប់ (password យ៉ាងតិច 6 តួ)']);
-    exit;
+    json_response(false, 'សូមបំពេញឲ្យគ្រប់ (password យ៉ាងតិច 6 តួ)', null, 400);
 }
 
 try {
     $hash = password_hash($password, PASSWORD_DEFAULT);
-    $stmt = $pdo->prepare("INSERT INTO teachers (teacher_id, full_name, password_hash) VALUES (?, ?, ?)");
-    $stmt->execute([$teacherId, $fullName, $hash]);
-    echo json_encode(['success' => true, 'message' => 'បន្ថែមជោគជ័យ', 'id' => (int)$pdo->lastInsertId()]);
+    $stmt = $pdo->prepare('INSERT INTO teachers (teacher_id, full_name, email, phone, department, password_hash) VALUES (?, ?, ?, ?, ?, ?)');
+    $stmt->execute([$teacherId, $fullName, $email, $phone, $department, $hash]);
+    $newId = (int)$pdo->lastInsertId();
+
+    $created = [
+        'id' => $newId,
+        'teacher_id' => $teacherId,
+        'full_name' => $fullName,
+        'email' => $email,
+        'phone' => $phone,
+        'department' => $department,
+    ];
+
+    json_response(true, 'បន្ថែមជោគជ័យ', $created, 201, ['id' => $newId]);
 } catch (PDOException $e) {
-    http_response_code(409);
-    echo json_encode(['success' => false, 'message' => 'អត្តលេខនេះមានរួចហើយ']);
+    if ((string)$e->getCode() === '23000') {
+        json_response(false, 'អត្តលេខនេះមានរួចហើយ', null, 409);
+    }
+    error_log('add_teacher failed: ' . $e->getMessage());
+    json_response(false, 'Database error', null, 500);
 }

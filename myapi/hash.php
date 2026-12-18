@@ -1,1 +1,3 @@
-<?php echo password_hash("123456", PASSWORD_DEFAULT);
+<?php
+require_once __DIR__ . '/auth.php';
+json_response(false, 'Endpoint disabled', null, 403);

@@ -1,0 +1,54 @@
+/* Android-Derived Design System Tokens (Source: Doung-Dorb/app/src/main/res/) */
+:root {
+    /* Core Brand & Surface Colors */
+    --color-primary: #276F27;          /* @color/navy */
+    --color-primary-hover: #1E571E;
+    --color-primary-soft: #E8F3E8;
+    --color-teal: #0B5D5B;             /* activity_class_list / attendance / my_attendance */
+    --color-teal-dark: #084846;
+
+    --color-bg: #F3F4F9;               /* @color/bg_light */
+    --color-surface: #FFFFFF;          /* @color/white */
+    --color-surface-subtle: #F8FAFC;   /* activity_attendance footer */
+    --color-icon-circle: #EEF0F5;      /* @color/icon_circle / bg_icon_circle.xml */
+    --color-avatar-bg: #DDE5E3;        /* bg_avatar.xml */
+    --color-avatar-text: #2F4F4F;      /* item_student.xml tvInitials */
+    --color-track: #E6E9F0;            /* activity_main.xml CircularProgressIndicator trackColor */
+    --color-divider: #E3E7E7;          /* item_student.xml & activity_my_attendance.xml */
+    --color-input-border: #757575;     /* activity_student_login.xml boxStrokeColor */
+    --color-nav-unselected: #9E9E9E;   /* @color/nav_unselected */
+
+    /* Text Colors */
+    --color-text: #111111;
+    --color-text-strong: #1A1A1A;
+    --color-text-muted: #64748B;
+
+    /* Attendance Status Colors (StudentAdapter.java & MyAttendanceActivity.java) */
+    --color-present: #1B6B3A;
+    --color-present-soft: #DCFCE7;
+    --color-late: #A04A00;
+    --color-late-soft: #FEF3C7;
+    --color-absent: #C62828;
+    --color-absent-soft: #FEE2E2;
+    --color-permission: #1565C0;
+    --color-permission-soft: #DBEAFE;
+    --color-tile-inactive: #EEF1F1;
+    --color-tile-inactive-text: #444444;
+
+    /* Shapes & Radii */
+    --radius-header: 36px;             /* bg_header.xml bottom corners */
+    --radius-card-hero: 28px;          /* activity_main.xml & activity_login_choice.xml cards */
+    --radius-card: 20px;
+    --radius-input: 24px;              /* activity_student_login.xml OutlinedBox */
+    --radius-button: 16px;             /* activity_student_login.xml btnLogin */
+    --radius-tile: 8px;                /* StudentAdapter.java CornerRadius 8dp */
+    --radius-pill: 999px;
+
+    /* Elevation */
+    --shadow-card: 0 6px 18px rgba(17, 24, 39, 0.08);
+    --shadow-card-sm: 0 2px 8px rgba(17, 24, 39, 0.05);
+    --shadow-modal: 0 22px 48px rgba(15, 23, 42, 0.24);
+
+    /* Typography */
+    --font-sans: "Segoe UI", Roboto, "Noto Sans Khmer", "Khmer OS Battambang", system-ui, -apple-system, sans-serif;
+}

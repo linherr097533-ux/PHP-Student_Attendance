@@ -1,0 +1,15 @@
+# Pass Authorization header to PHP
+<IfModule mod_setenvif.c>
+    SetEnvIf Authorization "(.*)" HTTP_AUTHORIZATION=$1
+</IfModule>
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+    RewriteCond %{HTTP:Authorization} .
+    RewriteRule .* - [E=HTTP_AUTHORIZATION:%{HTTP:Authorization}]
+</IfModule>
+
+# Block direct HTTP access to SQL dumps, backups, and markdown docs
+<FilesMatch "\.(sql|md)$">
+    Require all denied
+</FilesMatch>

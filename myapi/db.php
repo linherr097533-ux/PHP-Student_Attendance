@@ -1,4 +1,22 @@
 <?php
-$pdo = new PDO("mysql:host=localhost;dbname=student_project;charset=utf8mb4", "root", "");
-$pdo->setAttribute(PDO::ATTR_ERRMODE, PDO::ERRMODE_EXCEPTION);
-header('Content-Type: application/json');
+require_once __DIR__ . '/../config/database.php';
+
+if (!defined('WEB_CONTEXT')) {
+    header('Content-Type: application/json; charset=UTF-8');
+}
+
+try {
+    $pdo = get_db_connection();
+} catch (Throwable $e) {
+    error_log('Database connection failed: ' . $e->getMessage());
+    if (!defined('WEB_CONTEXT')) {
+        http_response_code(500);
+        echo json_encode([
+            'success' => false,
+            'message' => 'Database connection failed',
+            'data' => null,
+        ], JSON_UNESCAPED_UNICODE);
+        exit;
+    }
+    throw $e;
+}
