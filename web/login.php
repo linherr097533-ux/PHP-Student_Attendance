@@ -22,7 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     } else {
         $userRow = null;
         if ($selectedRole === 'admin') {
-            $stmt = $pdo->prepare('SELECT id, username AS code, COALESCE(full_name, username) AS full_name, password_hash, is_active FROM users WHERE username = ? LIMIT 1');
+            $stmt = $pdo->prepare("SELECT id, username AS code, COALESCE(full_name, username) AS full_name, password_hash, is_active FROM users WHERE username = ? AND role = 'admin' LIMIT 1");
             $stmt->execute([$identifier]);
             $row = $stmt->fetch(PDO::FETCH_ASSOC);
             if ($row && (int)$row['is_active'] === 1 && password_verify($password, (string)$row['password_hash'])) {

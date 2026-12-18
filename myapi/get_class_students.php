@@ -27,7 +27,7 @@ if ($actor['role'] === 'teacher' && (int)$cls['teacher_id'] !== (int)$actor['id'
 }
 
 $stmt = $pdo->prepare("
-    SELECT s.id, s.student_id, s.full_name, a.status, a.note
+    SELECT s.id, s.student_id, s.full_name, s.email, s.phone, a.status, a.note
     FROM class_students cs
     INNER JOIN students s ON s.id = cs.student_id
     LEFT JOIN attendance a

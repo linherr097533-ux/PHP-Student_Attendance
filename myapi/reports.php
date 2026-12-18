@@ -28,6 +28,9 @@ $where = ['1=1'];
 $params = [];
 
 if ($actor['role'] === 'student') {
+    if ($studentId > 0 && $studentId !== (int)$actor['id']) {
+        json_response(false, 'Forbidden. Students can only access their own attendance records.', null, 403);
+    }
     $where[] = 'a.student_id = ?';
     $params[] = (int)$actor['id'];
 } elseif ($actor['role'] === 'teacher') {

@@ -128,7 +128,7 @@ if (!function_exists('load_actor_by_role')) {
     function load_actor_by_role(PDO $pdo, string $role, int $userId): ?array
     {
         if ($role === 'admin') {
-            $stmt = $pdo->prepare('SELECT id, username AS code, COALESCE(full_name, username) AS full_name, email, role, is_active FROM users WHERE id = ? AND is_active = 1');
+            $stmt = $pdo->prepare("SELECT id, username AS code, COALESCE(full_name, username) AS full_name, email, role, is_active FROM users WHERE id = ? AND role = 'admin' AND is_active = 1");
             $stmt->execute([$userId]);
             $row = $stmt->fetch(PDO::FETCH_ASSOC);
             if ($row) {
